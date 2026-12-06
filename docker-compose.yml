@@ -1,0 +1,79 @@
+# docker-compose.yaml - GTM-SSTM - START
+services:
+  gtm-tag-server:
+    image: gcr.io/cloud-tagging-10302018/gtm-cloud-image:${GTM_IMAGE_TAG}
+    container_name: ${COMPOSE_PROJECT_NAME}-GTM
+    depends_on:
+      gtm-preview-server:
+        condition: service_healthy
+    environment:
+      ENVIRONMENT: production
+      CONTAINER_CONFIG: ${CONTAINER_CONFIG}
+      PREVIEW_SERVER_URL: https://${PREVIEW_SERVER_URL}
+      RUN_AS_PREVIEW_SERVER: 'false'
+      TZ: ${TIMEZONE}
+    labels:
+      - autoheal=true
+      - autoheal.stop.timeout=10
+      - traefik.enable=true
+      - traefik.docker.network=${PROXY_NETWORK}
+      # HTTP Router
+      - traefik.http.routers.${COMPOSE_PROJECT_NAME}-http.rule=${HOSTRULEGTM}
+      - traefik.http.routers.${COMPOSE_PROJECT_NAME}-http.entrypoints=web-http
+      - traefik.http.routers.${COMPOSE_PROJECT_NAME}-http.middlewares=redirect-to-https@file
+      # HTTPS Router
+      - traefik.http.routers.${COMPOSE_PROJECT_NAME}.rule=${HOSTRULEGTM}
+      - traefik.http.routers.${COMPOSE_PROJECT_NAME}.entrypoints=websecure-https
+      - traefik.http.routers.${COMPOSE_PROJECT_NAME}.tls.certresolver=letsEncrypt
+#      - traefik.http.routers.${COMPOSE_PROJECT_NAME}.middlewares=geo-block@file
+      - traefik.http.services.${COMPOSE_PROJECT_NAME}.loadBalancer.server.port=8080
+    networks:
+      - default
+      - ${PROXY_NETWORK}
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  gtm-preview-server:
+    image: gcr.io/cloud-tagging-10302018/gtm-cloud-image:${GTM_IMAGE_TAG}
+    container_name: ${COMPOSE_PROJECT_NAME}-GTM-Preview
+    environment:
+      ENVIRONMENT: preview
+      CONTAINER_CONFIG: ${CONTAINER_CONFIG}
+      RUN_AS_PREVIEW_SERVER: 'true'
+      TZ: ${TIMEZONE}
+    labels:
+      - autoheal=true
+      - autoheal.stop.timeout=10
+      - traefik.enable=true
+      - traefik.docker.network=${PROXY_NETWORK}
+      # HTTP Router
+      - traefik.http.routers.${COMPOSE_PROJECT_NAME}_preview-http.rule=${HOSTRULEPREVIEW}
+      - traefik.http.routers.${COMPOSE_PROJECT_NAME}_preview-http.entrypoints=web-http
+      - traefik.http.routers.${COMPOSE_PROJECT_NAME}_preview-http.middlewares=redirect-to-https@file
+      # HTTPS Router
+      - traefik.http.routers.${COMPOSE_PROJECT_NAME}_preview.rule=${HOSTRULEPREVIEW}
+      - traefik.http.routers.${COMPOSE_PROJECT_NAME}_preview.entrypoints=websecure-https
+      - traefik.http.routers.${COMPOSE_PROJECT_NAME}_preview.tls.certresolver=letsEncrypt
+#      - traefik.http.routers.${COMPOSE_PROJECT_NAME}_preview.middlewares=geo-block@file
+      - traefik.http.services.${COMPOSE_PROJECT_NAME}_preview.loadBalancer.server.port=8080
+    networks:
+      - default
+      - ${PROXY_NETWORK}
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  default:
+    driver: bridge
+  traefik_proxy_network:
+    external: true
+    name: ${PROXY_NETWORK}
+# docker-compose.yaml - GTM-SSTM - ENDE
